@@ -62,7 +62,7 @@ function bindReq() {
   $("rb").addEventListener("change", () => { const self = $("rb").value === "__self"; $("rbxRow").hidden = !self; if (self) $("rbx").focus(); });
   f.addEventListener("submit", e => {
     e.preventDefault();
-    const q = $("rq").value.trim(), phone = $("rp").value.replace(/\D/g, "");
+    const q = $("rq").value.trim();
     if (norm(q).length < 2) { $("rmsg").textContent = "품번을 2글자 이상 적어 주세요."; return; }
     $("rs").disabled = true; $("rmsg").textContent = "보내는 중…";
     post({ action: "sinkReq", kind: "request", q, brand: $("rb").value === "__self" ? $("rbx").value.trim() : $("rb").value }).then(r => {
