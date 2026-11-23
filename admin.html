@@ -1233,8 +1233,9 @@ function renderReqs() {
       <div><span class="badge ${r.kind === "확인 요청" ? "k-req" : "k-miss"}">${esc(r.kind)}</span> <b>${esc(r.q)}</b> ${r.brand ? `<span class="sub">${esc(BRAND[r.brand] || r.brand)}</span>` : ""}</div>
       <div class="sub">${esc(r.at)}${r.phone ? " · 연락처 " + esc(r.phone) : ""}${r.note ? " · " + esc(r.note) : ""}${r.done ? " · 처리함 " + esc(r.doneAt) : ""}</div>
       ${sizeBox(r.q)}
+      ${r.photo && !r.done ? `<div class="sub">📷 사진 필요로 표시됨 — 고객이 같은 기기로 다시 열면 톡톡 안내가 뜹니다.</div>` : ""}
       ${hit ? `<div class="sub">이미 등록됨: ${esc(hit.brand)} ${esc(hit.model)} (${ST[hit.st]})</div>` : ""}
-      <div class="acts">${hit ? "" : `<button type="button" data-reg>목록에 등록</button>`}<button type="button" data-done>${r.done ? "처리 취소" : "처리 완료"}</button><button type="button" data-rdel>삭제</button></div>
+      <div class="acts">${hit ? "" : `<button type="button" data-reg>목록에 등록</button>`}<button type="button" data-done>${r.done ? "처리 취소" : "처리 완료"}</button>${r.done ? "" : `<button type="button" data-rphoto class="${r.photo ? "on" : ""}">${r.photo ? "사진 요청 해제" : "사진 필요"}</button>`}<button type="button" data-rdel>삭제</button></div>
     </div>`;
   }).join("") || `<div class="sub">${open ? "처리할 요청이 없습니다." : "요청이 없습니다."}</div>`;
 }
@@ -1256,6 +1257,15 @@ $("reqs").addEventListener("click", e => {
       if (x.status !== "ok") throw 0;
       reqs = x.reqs || reqs.filter(y => y !== r); renderReqs(); toast(r.q + " 요청을 지웠습니다");
     }).catch(() => toast("지우지 못했습니다. 다시 해 주세요."));
+    return;
+  }
+  if (e.target.closest("[data-rphoto]")) {
+    const off = !!r.photo;
+    post({ action: "sinkReqPhoto", row: r.row, q: r.q, off }).then(x => {
+      if (x.status === "unauth") return unauth();
+      if (x.status !== "ok") throw 0;
+      r.photo = !off; renderReqs(); toast(off ? "사진 요청을 해제했습니다" : "사진 필요로 표시했습니다");
+    }).catch(() => toast("저장하지 못했습니다. 다시 해 주세요."));
     return;
   }
   if (e.target.closest("[data-done]")) {
