@@ -271,7 +271,7 @@
       <a class="talk" id="talkGuide" href="#" target="_blank" rel="noopener">네이버 톡톡으로 사진 보내기</a>
     </section>
 
-    <footer hidden>베베노 · 라이프비기닝 &nbsp;|&nbsp; 목록은 매장 확인 결과에 따라 계속 업데이트됩니다 · v2026.11.23-3</footer>
+    <footer hidden>베베노 · 라이프비기닝 &nbsp;|&nbsp; 목록은 매장 확인 결과에 따라 계속 업데이트됩니다 · v2026.11.23-4</footer>
   </main>
 </div>
 <script data-ui>
@@ -779,7 +779,8 @@ function bindReq() {
     if (norm(q).length < 2) { $("rmsg").textContent = "품번을 2글자 이상 적어 주세요."; return; }
     $("rs").disabled = true; $("rmsg").textContent = "보내는 중…";
     post({ action: "sinkReq", kind: "request", q, brand: $("rb").value === "__self" ? $("rbx").value.trim() : $("rb").value }).then(r => {
-      if (r && r.status === "ok") { sentReq[norm(q)] = 1; $("list").innerHTML = reqForm(q); }
+      if (r && r.status === "ok" && r.registered) { $("q").value = q; search(q); }   // 이미 등록된 품번이면 바로 결과를 보여 줌
+      else if (r && r.status === "ok") { sentReq[norm(q)] = 1; $("list").innerHTML = reqForm(q); }
       else { $("rs").disabled = false; $("rmsg").textContent = "잠시 후 다시 보내 주세요. 급하시면 아래 네이버 톡톡으로 문의해 주세요."; }
     }).catch(() => { $("rs").disabled = false; $("rmsg").textContent = "연결이 불안정합니다. 잠시 후 다시 보내 주세요."; });
   });
