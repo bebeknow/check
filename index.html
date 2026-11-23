@@ -219,6 +219,11 @@
   .bp-self:active { transform: scale(.98); }
   .bp-close:focus-visible, .bp-self:focus-visible { outline: 2px solid var(--clay-soft); outline-offset: 2px; }
 /*bp-css-end*/
+  .sugbox { margin-bottom: 12px; }
+  .sugsub { display: block; margin-top: 4px; font-size: 13px; color: var(--sub, #8a7d74); }
+  .sug { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 8px; padding: 12px 14px; border: 1px solid var(--line, #e6ddd5); border-radius: 12px; background: #fff; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+  .sug .sm { font-weight: 700; }
+  .sug .sb { font-size: 13px; color: var(--sub, #8a7d74); }
 </style>
 </head>
 <body data-state="idle">
@@ -266,7 +271,7 @@
       <a class="talk" id="talkGuide" href="#" target="_blank" rel="noopener">네이버 톡톡으로 사진 보내기</a>
     </section>
 
-    <footer hidden>베베노 · 라이프비기닝 &nbsp;|&nbsp; 목록은 매장 확인 결과에 따라 계속 업데이트됩니다 · v2026.11.23-2</footer>
+    <footer hidden>베베노 · 라이프비기닝 &nbsp;|&nbsp; 목록은 매장 확인 결과에 따라 계속 업데이트됩니다 · v2026.11.23-3</footer>
   </main>
 </div>
 <script data-ui>
@@ -797,7 +802,13 @@ function search(raw) {
     if (!j || j.status === "busy") { $("list").innerHTML = `<div class="empty"><b>잠시 후 다시 검색해 주세요.</b>급하시면 아래 네이버 톡톡으로 문의해 주세요.</div>`; return; }
     if (j.status === "short") { $("list").innerHTML = `<div class="empty"><b>품번을 ${MIN}글자 이상 입력해 주세요.</b></div>`; return; }
     const items = j.items || [];
-    if (!items.length) { $("list").innerHTML = reqForm(raw); bindReq(); return; }
+    if (!items.length) {
+      const sim = (j.similar || []).filter(a => a && a[1]);
+      const sugg = sim.length ? `<div class="empty sugbox"><b>이 제품을 찾으시나요?</b><span class="sugsub">비슷한 품번이 있습니다. 눌러서 확인해 보세요.</span>${sim.map(a => `<button type="button" class="sug" data-m="${esc(a[1])}"><span class="sm">${esc(a[1])}</span><span class="sb">${esc(a[0])}</span></button>`).join("")}</div>` : "";
+      $("list").innerHTML = sugg + reqForm(raw); bindReq();
+      $("list").querySelectorAll(".sug").forEach(b => b.addEventListener("click", () => { $("q").value = b.dataset.m; search(b.dataset.m); window.scrollTo({ top: 0, behavior: "smooth" }); }));
+      return;
+    }
     $("meta").textContent = j.more ? "비슷한 품번이 더 있습니다. 품번을 끝까지 입력하면 정확하게 찾을 수 있습니다." : "";
     $("list").innerHTML = items.map(card).join("");
   }).catch(() => {
