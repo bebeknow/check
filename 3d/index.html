@@ -41,7 +41,7 @@
   // 그림: r{행}c{열}.webp — 행 0(아래 -35°) ~ 20(위 65°) 5° 간격, 열 0(왼쪽 -75°) ~ 60(오른쪽 75°) 2.5° 간격
   var ROWS = 21, COLS = 61, R0 = 10, C0 = 30, BASE = "";
   var root = document.getElementById("view"), cv = root.querySelector("canvas"), ctx = cv.getContext("2d"), bar = document.getElementById("bar");
-  var off = document.createElement("canvas"), octx = off.getContext("2d");
+  var resized = true;
   var calm = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
   var hasRatio = !!(window.CSS && CSS.supports && CSS.supports("aspect-ratio", "1 / 1"));
   // r,c = 지금 보이는 위치(소수), tr,tc = 가려는 위치. 보이는 위치가 부드럽게 따라간다
@@ -92,24 +92,19 @@
     var rc = cv.getBoundingClientRect(); if (!rc.width) return;
     if (!hasRatio) cv.style.height = rc.width + "px";
     dpr = Math.min(window.devicePixelRatio || 1, 2); W = rc.width;
-    cv.width = cv.height = off.width = off.height = Math.round(W * dpr); dirty = true; wake();
+    cv.width = cv.height = Math.round(W * dpr); resized = true; dirty = true; wake();
   }
-  // 이웃한 그림 4장을 섞어서 그린다 → 칸 사이가 끊기지 않고 이어진다
+  // 가장 가까운 사진 한 장만 그린다 (섞으면 두 각도가 겹쳐 잔상이 생김)
+  var shown = -1;
   function draw() {
-    var S = cv.width, i0 = Math.floor(r), j0 = Math.floor(c), fi = r - i0, fj = c - j0;
-    var i1 = Math.min(i0 + 1, ROWS - 1), j1 = Math.min(j0 + 1, COLS - 1);
-    [[i0, j0], [i0, j1], [i1, j0], [i1, j1]].forEach(function (p) { get(p[0], p[1], true); });
-    var a = ok(i0, j0), b = ok(i0, j1), cc = ok(i1, j0), d = ok(i1, j1);
-    ctx.imageSmoothingQuality = "high";
-    if (!(a && b && cc && d)) { var n = nearest(Math.round(r), Math.round(c)); if (n) { ctx.globalAlpha = 1; ctx.drawImage(n, 0, 0, S, S); } return; }
-    ctx.globalAlpha = 1; ctx.drawImage(a, 0, 0, S, S);
-    if (fj > 0.01) { ctx.globalAlpha = fj; ctx.drawImage(b, 0, 0, S, S); }
-    if (fi > 0.01) {
-      octx.globalAlpha = 1; octx.drawImage(cc, 0, 0, S, S);
-      if (fj > 0.01) { octx.globalAlpha = fj; octx.drawImage(d, 0, 0, S, S); }
-      ctx.globalAlpha = fi; ctx.drawImage(off, 0, 0);
-    }
-    ctx.globalAlpha = 1;
+    var S = cv.width, i = Math.round(r), j = Math.round(c), im = ok(i, j);
+    get(i, j, true);
+    if (!im) im = nearest(i, j);
+    if (!im) return;
+    var k = key(i, j) * 2 + (im === ok(i, j) ? 1 : 0);
+    if (k === shown && !resized) return;
+    shown = k; resized = false;
+    ctx.imageSmoothingQuality = "high"; ctx.globalAlpha = 1; ctx.drawImage(im, 0, 0, S, S);
   }
   function clampT() {
     if (tr < 0) { tr = 0; vr = 0; } if (tr > ROWS - 1) { tr = ROWS - 1; vr = 0; }
