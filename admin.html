@@ -58,6 +58,7 @@
   .size .nz { color: #8a7a6a; }
   .req .acts { display: flex; gap: 6px; flex-wrap: wrap; }
   .req.done { opacity: .55; }
+  .saving { font-size: 11px; font-weight: 400; opacity: .7; }
   .msg { font-size: 13px; min-height: 1.2em; margin: 6px 0 0; }
   .msg.err { color: var(--no); } .msg.ok { color: var(--ok); }
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #2b2420; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; z-index: 9; }
@@ -218,7 +219,7 @@
   <div id="app" hidden>
     <div class="tabs" id="mainTabs">
       <button type="button" data-tab="list" aria-pressed="true">세면대 목록</button>
-      <button type="button" data-tab="reqs" aria-pressed="false">확인 요청 <span id="reqCount"></span></button>
+      <button type="button" data-tab="reqs" aria-pressed="false">확인 요청 <span id="reqCount"></span> <span id="reqSave" class="saving" hidden></span></button>
       <button type="button" data-tab="db" aria-pressed="false">사이즈 DB</button>
       <button type="button" data-tab="sort" aria-pressed="false">사진 분류</button>
       <button type="button" data-tab="brands" aria-pressed="false" hidden id="brandTabBtn">브랜드</button>
@@ -1251,32 +1252,45 @@ $("reqs").addEventListener("click", e => {
   }
   if (e.target.closest("[data-rdel]")) {
     if (!confirm(r.q + " 요청을 지우시겠습니까? 되돌릴 수 없습니다.")) return;
-    post({ action: "sinkReqDel", row: r.row, q: r.q }).then(x => {
-      if (x.status === "unauth") return unauth();
-      if (x.status === "moved") { toast("목록이 바뀌었습니다. 새로고침한 뒤 다시 지워 주세요."); return; }
+    // 누르는 즉시 화면에서 빼고, 저장은 뒤에서 순서대로 (실패하면 되돌림)
+    const at = reqs.indexOf(r); reqs.splice(at, 1); renderReqs(); toast(r.q + " 요청을 지웠습니다");
+    reqQueue(() => post({ action: "sinkReqDel", row: r.row, q: r.q }).then(x => {
+      if (x.status === "unauth") { unauth(); throw 0; }
+      if (x.status === "moved") throw "moved";
       if (x.status !== "ok") throw 0;
-      reqs = x.reqs || reqs.filter(y => y !== r); renderReqs(); toast(r.q + " 요청을 지웠습니다");
-    }).catch(() => toast("지우지 못했습니다. 다시 해 주세요."));
+      reqs.forEach(y => { if (y.row > r.row) y.row--; });   // 시트에서 줄이 지워졌으니 아래 줄 번호를 한 칸씩 당김
+    }).catch(err => {
+      reqs.splice(Math.min(at, reqs.length), 0, r); renderReqs();
+      toast(err === "moved" ? "목록이 바뀌었습니다. 새로고침한 뒤 다시 지워 주세요." : r.q + " 요청을 지우지 못했습니다. 다시 해 주세요.");
+    }));
     return;
   }
   if (e.target.closest("[data-rphoto]")) {
     const off = !!r.photo;
-    post({ action: "sinkReqPhoto", row: r.row, q: r.q, off }).then(x => {
-      if (x.status === "unauth") return unauth();
+    r.photo = !off; renderReqs(); toast(off ? "사진 요청을 해제했습니다" : "사진 필요로 표시했습니다");
+    reqQueue(() => post({ action: "sinkReqPhoto", row: r.row, q: r.q, off }).then(x => {
+      if (x.status === "unauth") { unauth(); throw 0; }
       if (x.status !== "ok") throw 0;
-      r.photo = !off; renderReqs(); toast(off ? "사진 요청을 해제했습니다" : "사진 필요로 표시했습니다");
-    }).catch(() => toast("저장하지 못했습니다. 다시 해 주세요."));
+    }).catch(() => { r.photo = off; renderReqs(); toast(r.q + " 저장하지 못했습니다. 다시 해 주세요."); }));
     return;
   }
   if (e.target.closest("[data-done]")) {
-    const done = !r.done;
-    post({ action: "sinkReqDone", row: r.row, done }).then(x => {
-      if (x.status === "unauth") return unauth();
+    const done = !r.done, was = r.doneAt;
+    r.done = done; r.doneAt = done ? "방금" : ""; renderReqs();
+    reqQueue(() => post({ action: "sinkReqDone", row: r.row, done }).then(x => {
+      if (x.status === "unauth") { unauth(); throw 0; }
       if (x.status !== "ok") throw 0;
-      r.done = done; r.doneAt = done ? "방금" : ""; renderReqs();
-    }).catch(() => toast("저장하지 못했습니다. 다시 해 주세요."));
+    }).catch(() => { r.done = !done; r.doneAt = was; renderReqs(); toast(r.q + " 저장하지 못했습니다. 다시 해 주세요."); }));
   }
 });
+// 확인 요청 저장은 한 번에 하나씩 순서대로 보낸다 (줄 번호가 꼬이지 않게). 남은 개수는 탭 이름 옆에 표시
+let reqChain = Promise.resolve(), reqPending = 0;
+function reqQueue(job) {
+  reqPending++; reqSaving();
+  reqChain = reqChain.then(job).catch(() => {}).then(() => { reqPending--; reqSaving(); });
+}
+function reqSaving() { const el = $("reqSave"); if (el) { el.hidden = !reqPending; el.textContent = "저장 중 " + reqPending; } }
+window.addEventListener("beforeunload", e => { if (reqPending) { e.preventDefault(); e.returnValue = ""; } });
 
 token = load(TK);
 if (token) start(); else showAuth("");
