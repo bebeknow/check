@@ -1251,7 +1251,7 @@ $("reqs").addEventListener("click", e => {
     return;
   }
   if (e.target.closest("[data-rdel]")) {
-    if (!confirm(r.q + " 요청을 지우시겠습니까? 되돌릴 수 없습니다.")) return;
+    if (!confirm(r.q + " (" + r.at + (r.phone ? ", 연락처 " + r.phone : "") + ")\n이 요청을 지우시겠습니까? 되돌릴 수 없습니다.")) return;
     // 누르는 즉시 화면에서 빼고, 저장은 뒤에서 순서대로 (실패하면 되돌림)
     const at = reqs.indexOf(r); reqs.splice(at, 1); renderReqs(); toast(r.q + " 요청을 지웠습니다");
     reqQueue(() => post({ action: "sinkReqDel", row: r.row, q: r.q, at: r.at, kind: r.kind }).then(x => {
