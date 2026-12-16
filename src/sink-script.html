@@ -43,11 +43,12 @@ function card([brandKo, model, st, link, note]) {
 
 /* 이 기기에서 보낸 확인 요청 품번을 기억해 두었다가(최대 5개), 다시 열었을 때 우리가 [사진 필요]로 표시했으면 톡톡 안내를 보여 준다 */
 const REQ_KEY = "chkReqs";
-function rememberReq(q) { try { const a = JSON.parse(localStorage.getItem(REQ_KEY) || "[]").filter(x => x !== q); a.unshift(q); localStorage.setItem(REQ_KEY, JSON.stringify(a.slice(0, 5))); } catch (e) {} }
+function rememberReq(q) { try { const a = JSON.parse(localStorage.getItem(REQ_KEY) || "[]").filter(x => x !== q); a.unshift(q); localStorage.setItem(REQ_KEY, JSON.stringify(a.slice(0, 20))); } catch (e) {} }
+function hadReq(q) { try { const k = norm(q); return JSON.parse(localStorage.getItem(REQ_KEY) || "[]").some(x => norm(x) === k); } catch (e) { return false; } }   // 이 기기에서 이미 보낸 품번
 function photoBox() { return `<div class="empty sugbox"><b>사진을 보내 주세요</b><span class="sugsub">품번을 확인하지 못했습니다. 네이버 톡톡으로 세면대 사진과 품번이 보이는 사진을 보내 주시면 확인 후 목록에 올려드리겠습니다.</span><a class="talk talkreq" href="${TALK_URL}" target="_blank" rel="noopener">네이버 톡톡으로 사진 보내기</a></div>`; }
 try {
   const mine = JSON.parse(localStorage.getItem(REQ_KEY) || "[]");
-  if (mine.length) get({ sink: "reqstatus", q: mine.join(",") }).then(j => {
+  if (mine.length) get({ sink: "reqstatus", q: mine.slice(0, 5).join(",") }).then(j => {
     if (j && j.status === "ok" && (j.need || []).length) { const d = document.createElement("div"); d.id = "photoNeed"; d.innerHTML = photoBox(); $("meta").parentNode.insertBefore(d, $("meta")); }
   }).catch(() => {});
 } catch (e) {}
@@ -65,7 +66,8 @@ function bindReq(raw) {
   a.addEventListener("click", () => {
     try { navigator.clipboard && navigator.clipboard.writeText(raw).catch(() => {}); } catch (e) {}
     const k = norm(raw);
-    if (!sentReq[k]) { sentReq[k] = 1; rememberReq(raw); post({ action: "sinkReq", kind: "request", q: raw, brand: "", note: "톡톡 연결" }).catch(() => {}); }
+    // 같은 기기에서 같은 품번은 한 번만 남긴다 (페이지를 다시 열고 눌러도 관리자 목록에 줄이 또 생기지 않게)
+    if (!sentReq[k]) { sentReq[k] = 1; const had = hadReq(raw); rememberReq(raw); if (!had) post({ action: "sinkReq", kind: "request", q: raw, brand: "", note: "톡톡 연결" }).catch(() => {}); }
   });
 }
 
